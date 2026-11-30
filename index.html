@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🏫 校園尋寶大作戰 - Q萌時光膠囊篇 🌸</title>
   
   <!-- Tailwind CSS -->
@@ -115,28 +115,81 @@
       backdrop-filter: blur(8px);
       border: 3px solid #FFF1F2;
     }
+
+    [data-clue="guardian"] { --clue-ink: #842b46; --clue-line: #edb6c6; --clue-bg: #fdf0f4; }
+    [data-clue="location"] { --clue-ink: #1e5e57; --clue-line: #a4d4ca; --clue-bg: #edf8f4; }
+    [data-clue="relic"] { --clue-ink: #785018; --clue-line: #e4c58e; --clue-bg: #fff6e2; }
+    .clue-label { color: var(--clue-ink); font-weight: 800; }
+    .clue-tile { background: var(--clue-bg); border: 1px solid var(--clue-line); color: var(--clue-ink); }
+    .clue-tile[aria-pressed="true"] {
+      border-color: var(--clue-ink);
+      box-shadow: inset 0 0 0 1px var(--clue-ink);
+    }
+    .clue-tile[aria-pressed="true"]::after {
+      content: "✓";
+      position: absolute;
+      top: .25rem;
+      right: .4rem;
+      font-weight: 900;
+    }
+    .quick-mode { border-color: #e2e8f0; color: #475569; }
+    .quick-mode[aria-pressed="true"] { border-color: #9e3555; background: #fdf0f4; color: #842b46; }
+    .room-tab { color: #475569; }
+    .room-tab[aria-pressed="true"] { background: white; color: #842b46; }
+    button:disabled { cursor: not-allowed; }
+    button:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 2px solid #1e5e57;
+      outline-offset: 2px;
+    }
+    #gameHeader { height: 4rem; }
+    #turnBanner { position: sticky; top: 4rem; z-index: 20; }
+    #inquiryDock { position: sticky; bottom: 4rem; z-index: 10; }
+    #bottomNavBar { height: 4rem; }
+    #accusationModal > div, #privateClueModal > div, #disproveModal > div {
+      max-height: calc(100dvh - 2rem);
+      overflow-y: auto;
+    }
+    @media (max-height: 540px) {
+      #inquiryDock { position: static; }
+      #lobbyScreen img { height: 4.5rem; }
+    }
+    @media (min-width: 640px) and (max-height: 540px) {
+      #lobbyScreen:not(.hidden) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-content: start;
+        gap: .75rem;
+        margin-block: 0;
+      }
+      #lobbyScreen > * { margin: 0; }
+      #lobbyRooms { grid-column: 1 / -1; }
+    }
+    .inquiry-group { scroll-margin-top: 9rem; }
+    #sendInquiryBtn { background: #9e3555; }
+    #sendInquiryBtn:disabled { background: #eee5e7; color: #6f555d; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 
 <body class="font-sans min-h-screen flex flex-col justify-between selection:bg-chibi-softpink">
 
   <!-- Cute Global Header -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-rose-100 shadow-sm px-3.5 py-2.5 flex items-center justify-between">
-    <div class="flex items-center space-x-2.5">
-      <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-400 via-chibi-pink to-amber-300 flex items-center justify-center text-white text-2xl shadow-md animate-float">
+  <header id="gameHeader" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-rose-100 shadow-sm px-3 py-2 flex items-center justify-between gap-1">
+    <div class="min-w-0 flex items-center gap-2">
+      <div aria-hidden="true" class="hidden sm:flex w-10 h-10 shrink-0 rounded-2xl bg-rose-100 items-center justify-center text-xl">
         🌸
       </div>
       <div>
         <div class="flex items-center gap-1.5">
-          <h1 class="text-base font-black text-slate-800 leading-tight font-fun tracking-tight flex items-center gap-1">
+          <h1 class="text-sm sm:text-base font-black text-slate-800 leading-tight font-fun tracking-tight">
             校園尋寶大作戰
-            <span class="text-[10px] bg-rose-500 text-white font-extrabold px-2 py-0.5 rounded-full shadow-sm">Q萌版</span>
           </h1>
         </div>
         <div class="flex items-center gap-1.5 mt-0.5">
           <span id="roomStatusBadge" class="text-[11px] font-bold text-chibi-pink bg-rose-50 px-2 py-0.2 rounded-full border border-rose-200 flex items-center gap-1">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span id="roomStatusText">準備連線中</span>
+            <span id="roomStatusText">遊戲大廳</span>
           </span>
           <span id="playerCapacityBadge" class="hidden text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-full">
             👥 1/6人
@@ -145,20 +198,15 @@
       </div>
     </div>
     
-    <div class="flex items-center space-x-1.5">
+    <div class="flex shrink-0 items-center gap-1.5">
       <!-- QR Code Mobile Join Trigger -->
-      <button onclick="openQrModal()" id="btnHeaderQr" class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-600 border-2 border-amber-200 transition font-bold text-xs flex items-center gap-1 shadow-sm active:scale-95" title="手機掃碼連線">
-        <span>📲</span>
-        <span class="hidden sm:inline">掃碼</span>
-      </button>
-
       <!-- Sound Toggle -->
-      <button id="soundToggleBtn" onclick="toggleAudio()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 transition active:scale-95 text-base" title="音樂音效">
+      <button id="soundToggleBtn" onclick="toggleAudio()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 transition active:scale-95 text-base" aria-label="音效" aria-pressed="true">
         🔊
       </button>
 
       <!-- Rules Guide Modal -->
-      <button onclick="openRulesModal()" class="w-9 h-9 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 flex items-center justify-center text-purple-700 transition font-black text-sm active:scale-95" title="萌萌遊戲指南">
+      <button onclick="openRulesModal()" class="w-9 h-9 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 flex items-center justify-center text-purple-700 transition font-black text-sm active:scale-95" aria-label="遊戲規則">
         ❓
       </button>
 
@@ -169,50 +217,68 @@
     </div>
   </header>
 
-  <main class="flex-1 max-w-lg w-full mx-auto p-3.5 flex flex-col relative pb-24">
+  <main id="gameMain" class="flex-1 max-w-lg w-full mx-auto p-3.5 flex flex-col relative pb-24">
 
     <!-- ========================================================
          SCREEN 1: PORTAL & ROOM HUB (大廳與房間選擇中心)
          ======================================================== -->
     <div id="lobbyScreen" class="flex-1 flex flex-col justify-center space-y-4 my-auto py-2">
       
-      <!-- Cute Hero Header -->
-      <div class="text-center space-y-2 relative">
-        <div class="inline-block relative">
-          <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-amber-200 via-rose-200 to-pink-300 p-1 shadow-cute flex items-center justify-center animate-float">
-            <div class="w-full h-full rounded-[22px] bg-white flex items-center justify-center text-4xl">
-              🏫✨
+      <section class="overflow-hidden rounded-3xl border border-rose-100 bg-white shadow-sm">
+        <img src="guess-school-cover.jpg" alt="" width="1672" height="941" class="block h-32 sm:h-44 w-full object-cover object-center">
+        <div class="p-4">
+          <h2 class="text-xl font-black text-slate-800">解開時光膠囊</h2>
+          <p class="mt-1 text-sm text-slate-600">找出守護者、藏寶地點和解鎖信物。</p>
+        </div>
+      </section>
+
+      <div id="lobbyQuickSection" class="bg-white rounded-3xl p-4 shadow-sm border-2 border-rose-100 space-y-3">
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="遊戲模式">
+          <button type="button" id="quickModeBtnSolo" aria-pressed="true" onclick="setQuickMode('solo')" class="quick-mode rounded-2xl border-2 p-3 text-left">
+            <span class="block text-sm font-black">單人挑戰</span>
+            <span class="block text-xs mt-1">和 2–5 位 AI 交手</span>
+          </button>
+          <button type="button" id="quickModeBtnPass" aria-pressed="false" onclick="setQuickMode('pass')" class="quick-mode rounded-2xl border-2 p-3 text-left">
+            <span class="block text-sm font-black">同機輪替</span>
+            <span class="block text-xs mt-1">3–6 人共用裝置</span>
+          </button>
+        </div>
+        <button type="button" id="quickStartBtn" onclick="startQuickGame()" class="w-full min-h-11 bg-[#9e3555] hover:bg-rose-900 text-white font-black text-sm rounded-2xl">
+          開始單人挑戰
+        </button>
+        <details class="rounded-xl bg-slate-50 px-3 py-2">
+          <summary class="cursor-pointer text-sm font-bold text-slate-700">人數與暱稱設定 <span id="quickSettingsCount" class="text-slate-500">· 4 人局</span></summary>
+          <div class="mt-2 space-y-3">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-black text-slate-700">遊戲總人數</span>
+              <span id="quickCapacityText" class="text-xs font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                4 人局
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="遊戲總人數">
+              <button type="button" onclick="setQuickPlayerCount(3)" id="quickCountBtn3" aria-pressed="false" class="p-2 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">3 人</button>
+              <button type="button" onclick="setQuickPlayerCount(4)" id="quickCountBtn4" aria-pressed="true" class="p-2 rounded-xl border-2 border-rose-500 bg-rose-50 font-black text-xs text-rose-700">4 人</button>
+              <button type="button" onclick="setQuickPlayerCount(5)" id="quickCountBtn5" aria-pressed="false" class="p-2 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">5 人</button>
+              <button type="button" onclick="setQuickPlayerCount(6)" id="quickCountBtn6" aria-pressed="false" class="p-2 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">6 人</button>
             </div>
           </div>
-          <span class="absolute -top-1 -right-1 text-xl animate-bounce">🎈</span>
-          <span class="absolute -bottom-1 -left-1 text-lg">🐾</span>
-        </div>
 
-        <h2 class="text-2xl font-black text-slate-800 tracking-tight font-fun flex items-center justify-center gap-1.5">
-          <span>解開時光膠囊秘密！</span>
-        </h2>
-        <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
-          🌸 甜美演繹推理 × 萌趣邏輯排除法！<br>
-          支援手機掃碼連線，每組房間最多可容納 <strong class="text-rose-500 font-extrabold">6 名探險夥伴</strong>！
-        </p>
+          <div>
+            <label for="quickPlayerNameInput" class="block text-xs font-black text-slate-700 mb-1">暱稱</label>
+            <input type="text" id="quickPlayerNameInput" value="探險家小櫻" maxlength="8" class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-rose-400">
+          </div>
+
+          </div>
+        </details>
       </div>
 
-      <!-- Main Navigation Tabs: 創建房間 / 自由加入 / 單人速玩 -->
-      <div class="bg-white rounded-3xl p-4 shadow-lg border-2 border-rose-100 space-y-4">
-        
-        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-2xl">
-          <button type="button" id="tabNavCreate" onclick="switchLobbyMode('create')" class="py-2 px-1 text-xs font-black rounded-xl bg-white text-rose-600 shadow-sm transition flex flex-col items-center gap-0.5">
-            <span class="text-base">🏠</span>
-            <span>創建房間</span>
-          </button>
-          <button type="button" id="tabNavJoin" onclick="switchLobbyMode('join')" class="py-2 px-1 text-xs font-black rounded-xl text-slate-600 hover:text-slate-800 transition flex flex-col items-center gap-0.5">
-            <span class="text-base">🚪</span>
-            <span>自由加入</span>
-          </button>
-          <button type="button" id="tabNavQuick" onclick="switchLobbyMode('quick')" class="py-2 px-1 text-xs font-black rounded-xl text-slate-600 hover:text-slate-800 transition flex flex-col items-center gap-0.5">
-            <span class="text-base">🤖</span>
-            <span>單機速玩</span>
-          </button>
+      <details id="lobbyRooms" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <summary class="cursor-pointer text-sm font-black text-slate-700">房間功能 <span class="font-medium text-slate-500">· 同瀏覽器分頁</span></summary>
+        <p class="mt-2 text-xs leading-relaxed text-slate-600">等待室在同一瀏覽器的分頁同步。掃碼可以開啟遊戲，房間資料留在原瀏覽器。</p>
+        <div class="my-3 grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl" role="group" aria-label="房間操作">
+          <button type="button" id="tabNavCreate" aria-pressed="true" onclick="switchLobbyMode('create')" class="room-tab min-h-10 rounded-lg text-sm font-bold">建立房間</button>
+          <button type="button" id="tabNavJoin" aria-pressed="false" onclick="switchLobbyMode('join')" class="room-tab min-h-10 rounded-lg text-sm font-bold">加入房間</button>
         </div>
 
         <!-- Section A: 創建房間 (Create Room) -->
@@ -279,8 +345,8 @@
         <div id="lobbyJoinSection" class="hidden space-y-3.5">
           <!-- Direct Code Join -->
           <div class="p-3 bg-amber-50/60 rounded-2xl border-2 border-amber-200 space-y-2">
-            <label class="block text-xs font-black text-amber-900">
-              🔑 輸入 6 碼萌萌房間代碼直接加入
+            <label for="joinRoomCodeInput" class="block text-xs font-black text-amber-900">
+              輸入房間代碼
             </label>
             <div class="flex gap-2">
               <input type="text" id="joinRoomCodeInput" placeholder="例: PUFF88" maxlength="8" class="flex-1 uppercase font-fun tracking-wider bg-white border-2 border-amber-300 rounded-xl px-3 py-2 text-sm font-black text-slate-800 focus:outline-none">
@@ -288,6 +354,7 @@
                 進入房間
               </button>
             </div>
+            <p id="joinRoomMessage" role="status" class="text-xs font-bold text-rose-800 empty:hidden"></p>
           </div>
 
           <!-- Join Nickname -->
@@ -313,65 +380,7 @@
           </div>
         </div>
 
-        <!-- Section C: 單機速玩 (Quick Solo vs AI or Pass & Play) -->
-        <div id="lobbyQuickSection" class="hidden space-y-3.5">
-          <div>
-            <label class="block text-xs font-black text-slate-700 mb-1.5">單機模式選擇</label>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="quickModeBtnSolo" onclick="setQuickMode('solo')" class="p-3 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-black text-xs flex flex-col items-center gap-1 transition">
-                <span class="text-2xl">🤖</span>
-                <span>單人挑戰 (最多5名AI)</span>
-              </button>
-              <button type="button" id="quickModeBtnPass" onclick="setQuickMode('pass')" class="p-3 rounded-2xl border-2 border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-xs flex flex-col items-center gap-1 transition">
-                <span class="text-2xl">📱</span>
-                <span>同機輪替 (3~6人防窺)</span>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="text-xs font-black text-slate-700">遊戲總人數 (3~6人)</label>
-              <span id="quickCapacityText" class="text-xs font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                4 人局
-              </span>
-            </div>
-            <div class="grid grid-cols-4 gap-1.5">
-              <button type="button" onclick="setQuickPlayerCount(3)" id="quickCountBtn3" class="p-2 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">3 人</button>
-              <button type="button" onclick="setQuickPlayerCount(4)" id="quickCountBtn4" class="p-2 rounded-xl border-2 border-rose-500 bg-rose-50 font-black text-xs text-rose-700">4 人</button>
-              <button type="button" onclick="setQuickPlayerCount(5)" id="quickCountBtn5" class="p-2 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">5 人</button>
-              <button type="button" onclick="setQuickPlayerCount(6)" id="quickCountBtn6" class="p-2 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">6 人</button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-black text-slate-700 mb-1">你的角色暱稱</label>
-            <input type="text" id="quickPlayerNameInput" value="探險家小櫻" maxlength="8" class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-rose-400">
-          </div>
-
-          <button onclick="startQuickGame()" class="w-full py-3.5 bg-gradient-to-r from-amber-500 via-rose-500 to-pink-500 text-white font-black text-base rounded-2xl shadow-cute-yellow active:translate-y-1 active:shadow-none transition flex items-center justify-center space-x-2">
-            <span>🚀 立即開局尋寶</span>
-          </button>
-        </div>
-
-      </div>
-
-      <!-- Mobile QR Quick Scan Card Promotion -->
-      <div class="bg-gradient-to-r from-rose-100/80 via-amber-100/70 to-pink-100/80 rounded-3xl p-3.5 border-2 border-white shadow-sm flex items-center justify-between">
-        <div class="flex items-center space-x-3">
-          <div class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl">
-            📷
-          </div>
-          <div>
-            <h4 class="text-xs font-black text-slate-800">手機掃描 QR Code 隨掃隨玩</h4>
-            <p class="text-[11px] text-slate-600 mt-0.5">免下載安裝！相機掃碼即可自由創建或加入房間。</p>
-          </div>
-        </div>
-        <button onclick="openQrModal()" class="px-3 py-2 bg-white text-rose-600 font-black text-xs rounded-xl shadow-sm border border-rose-200 hover:bg-rose-50 active:scale-95 transition">
-          立即顯示
-        </button>
-      </div>
-
+      </details>
     </div>
 
     <!-- ========================================================
@@ -448,76 +457,34 @@
          ======================================================== -->
     <div id="gameScreen" class="hidden flex-1 flex flex-col space-y-3">
 
-      <!-- Top Active Turn Banner -->
-      <div id="turnBanner" class="bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 text-white rounded-3xl p-3.5 shadow-md flex items-center justify-between border-2 border-white/40">
-        <div class="flex items-center space-x-3">
-          <div id="turnAvatar" class="w-12 h-12 rounded-2xl bg-white/20 border-2 border-white/40 flex items-center justify-center text-2xl shadow-inner animate-float">
-            👑
-          </div>
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span id="turnPlayerName" class="text-sm font-black text-white font-fun">探險者</span>
-              <span id="turnBadge" class="text-[10px] px-2 py-0.5 bg-white text-rose-600 font-black rounded-full shadow-sm">輪到你行動</span>
-            </div>
-            <p id="turnSubText" class="text-xs text-rose-100 font-medium">請選定人物、場景與信物發起探詢</p>
-          </div>
+      <div id="turnBanner" class="bg-[#234943] text-white rounded-2xl px-3 py-2.5 shadow-md">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span id="turnAvatar" class="text-lg" aria-hidden="true"></span>
+          <span id="turnPlayerName" class="break-all text-sm font-black"></span>
+          <span id="turnBadge" class="rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold"></span>
+          <span id="roundCounterBadge" class="ml-auto whitespace-nowrap text-xs font-bold"></span>
         </div>
-        <div class="text-right">
-          <span id="roundCounterBadge" class="text-[11px] bg-black/20 text-white font-black px-2.5 py-1 rounded-full border border-white/20">
-            第 1 輪
-          </span>
-        </div>
+        <p id="turnSubText" class="mt-1 text-xs leading-snug text-white" role="status"></p>
       </div>
 
-      <!-- Tab View 1: 行動控制台 (Action View) -->
-      <div id="tabAction" class="tab-content flex-1 flex flex-col space-y-3">
-        <!-- Inquiry Selector Box -->
-        <div class="bg-white rounded-3xl p-4 shadow-sm border-2 border-rose-100 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-black text-slate-800 flex items-center gap-1.5">
-              <span>🔍</span> 發起校園探詢 (Inquiry)
-            </h3>
-            <span class="text-[10px] text-slate-400 font-bold">順位玩家若有符合卡牌必出示一張</span>
-          </div>
+      <div id="tabAction" class="tab-content flex-1 flex flex-col gap-3">
+        <div class="rounded-2xl border border-rose-100 bg-white p-3 shadow-sm space-y-3">
+          <h3 class="text-base font-black text-slate-800">發起探詢</h3>
+          <div id="inquiryPickers" class="space-y-3"></div>
+        </div>
 
-          <!-- Selector 1: Guardians -->
-          <div>
-            <span class="text-[11px] font-black text-slate-600 mb-1.5 flex items-center gap-1">
-              <span>👑</span> 1. 守護者角色 (人物)
-            </span>
-            <div id="selectGuardianList" class="grid grid-cols-3 gap-1.5">
-              <!-- Populated by JS (6 Guardians) -->
-            </div>
+        <div id="inquiryDock" class="rounded-2xl border border-rose-200 bg-white p-2.5 shadow-md space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-black text-slate-700">本次探詢</span>
+            <span id="inquirySummaryText" class="text-xs font-black text-slate-700" role="status">已選 0／3</span>
           </div>
-
-          <!-- Selector 2: Locations -->
-          <div>
-            <span class="text-[11px] font-black text-slate-600 mb-1.5 flex items-center gap-1">
-              <span>🏛️</span> 2. 藏寶地點 (場景)
-            </span>
-            <div id="selectLocationList" class="grid grid-cols-3 gap-1.5">
-              <!-- Populated by JS (6 Locations) -->
-            </div>
-          </div>
-
-          <!-- Selector 3: Relics -->
-          <div>
-            <span class="text-[11px] font-black text-slate-600 mb-1.5 flex items-center gap-1">
-              <span>🔒</span> 3. 解鎖信物 (道具)
-            </span>
-            <div id="selectRelicList" class="grid grid-cols-3 gap-1.5">
-              <!-- Populated by JS (6 Relics) -->
-            </div>
-          </div>
-
-          <!-- Inquiry Button Bar -->
-          <div class="pt-1 flex gap-2">
-            <button id="sendInquiryBtn" onclick="submitInquiry()" class="flex-1 py-3 bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-105 active:scale-[0.98] text-white font-black text-xs rounded-2xl shadow-cute-yellow transition flex items-center justify-center gap-1.5">
-              <span>📢 確認探詢</span>
-              <span id="inquirySummaryText" class="text-[10px] opacity-90 font-normal">尚未選齊 (0/3)</span>
+          <div id="inquirySelection" class="grid grid-cols-3 gap-1.5"></div>
+          <div class="flex gap-2">
+            <button type="button" id="sendInquiryBtn" onclick="submitInquiry()" disabled class="min-h-11 flex-1 rounded-xl px-2 text-sm font-black text-white">
+              送出探詢
             </button>
-            <button id="eventActionBtn" onclick="triggerCampusEventAction()" class="hidden px-3.5 py-3 bg-purple-600 hover:bg-purple-700 text-white font-black text-xs rounded-2xl shadow-cute-purple transition flex items-center justify-center gap-1" title="抽取校園突發事件">
-              <span>⚡</span> 抽事件
+            <button type="button" id="eventActionBtn" onclick="triggerCampusEventAction()" class="hidden min-h-11 rounded-xl border border-purple-200 bg-purple-50 px-2.5 text-xs font-bold text-purple-900 disabled:opacity-60">
+              抽事件
             </button>
           </div>
         </div>
@@ -530,7 +497,7 @@
             </div>
             <p class="text-[11px] text-rose-700">自信掌握三項謎底時進行，猜錯觸發安全鎖。</p>
           </div>
-          <button onclick="openAccusationModal()" class="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl shadow-cute-pink active:translate-y-1 active:shadow-none transition">
+          <button type="button" id="openAccusationBtn" onclick="openAccusationModal()" class="min-h-11 shrink-0 rounded-xl border border-rose-300 bg-white px-3 text-xs font-black text-rose-900 disabled:opacity-50">
             進行解鎖
           </button>
         </div>
@@ -575,8 +542,8 @@
             <span id="notebookProgressText" class="font-black text-rose-600 font-fun">3 / 18</span>
           </div>
 
-          <div class="overflow-x-auto custom-scrollbar">
-            <div id="notebookMatrix" class="space-y-3 min-w-[280px]">
+          <div>
+            <div id="notebookMatrix" class="space-y-3">
               <!-- Categorized tables inserted via JS -->
             </div>
           </div>
@@ -646,14 +613,14 @@
       <div class="flex items-center justify-between pb-2 border-b border-rose-100">
         <div class="flex items-center gap-1.5">
           <span class="text-xl">📲</span>
-          <h3 class="text-sm font-black text-slate-800">手機掃碼立即連線</h3>
+          <h3 class="text-sm font-black text-slate-800">掃碼開啟遊戲</h3>
         </div>
         <button onclick="closeQrModal()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 font-bold text-xs">✕</button>
       </div>
 
       <div class="space-y-1">
         <p class="text-xs text-slate-600 font-bold">使用手機相機掃描下方 QR Code</p>
-        <p class="text-[11px] text-slate-400">即可自動載入房間並加入探險隊伍！</p>
+        <p class="text-[11px] text-slate-400">連結會帶入房間代碼。請用原瀏覽器的另一個分頁加入。</p>
       </div>
 
       <!-- QR Code Canvas Display -->
@@ -664,10 +631,10 @@
       </div>
 
       <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 space-y-1">
-        <div class="text-[11px] font-bold text-slate-500">專屬房間邀請連結：</div>
+        <div class="text-[11px] font-bold text-slate-500">房間連結</div>
         <input type="text" id="qrModalLinkInput" readonly class="w-full text-[11px] text-center font-bold text-rose-600 bg-white border border-rose-200 rounded-lg py-1 px-2 select-all">
         <button onclick="copyCurrentRoomLink()" class="w-full py-1.5 bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs rounded-lg shadow-sm transition">
-          📋 複製邀請連結
+          複製房間連結
         </button>
       </div>
 
@@ -678,7 +645,7 @@
   </div>
 
   <!-- MODAL 1: 私下出示線索彈窗 -->
-  <div id="privateClueModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="privateClueModal" role="dialog" aria-modal="true" aria-labelledby="privateClueTitle" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl border-4 border-amber-200 text-center space-y-3.5 transform transition-all scale-100">
       <div class="w-14 h-14 mx-auto rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl shadow-inner animate-bounce">
         🤫
@@ -686,12 +653,12 @@
       <div>
         <span id="privateClueSource" class="text-xs font-black text-amber-600">對手向你私密出示了線索</span>
         <h3 id="privateClueTitle" class="text-lg font-black text-slate-800 mt-0.5">卡片名稱</h3>
-        <p id="privateClueDesc" class="text-xs text-slate-500 mt-1">這張牌由對手私下展示給你，該線索已自動於你的筆記本排除！</p>
+        <p id="privateClueDesc" class="text-xs text-slate-500 mt-1">已在你的推理手帳標記為排除。</p>
       </div>
-      <div id="privateClueCardBox" class="p-3 bg-amber-50/60 rounded-2xl border-2 border-amber-200 flex items-center space-x-3">
+      <div id="privateClueCardBox" class="clue-tile p-3 rounded-2xl flex items-center space-x-3">
         <span id="privateClueCardIcon" class="text-3xl">🎴</span>
         <div class="text-left">
-          <div id="privateClueCardCategory" class="text-[10px] font-black text-amber-700 uppercase">類別</div>
+          <div id="privateClueCardCategory" class="clue-label text-xs">類別</div>
           <div id="privateClueCardName" class="text-sm font-black text-slate-800">名稱</div>
         </div>
       </div>
@@ -702,13 +669,13 @@
   </div>
 
   <!-- MODAL 2: 出示反證牌彈窗 -->
-  <div id="disproveModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="disproveModal" role="dialog" aria-modal="true" aria-labelledby="disproveTitle" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl border-4 border-purple-200 space-y-3">
       <div class="text-center space-y-1">
         <div class="w-12 h-12 mx-auto rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center text-2xl">
           🛡️
         </div>
-        <h3 class="text-base font-black text-slate-800">出示一張反證牌</h3>
+        <h3 id="disproveTitle" class="text-base font-black text-slate-800">出示一張反證牌</h3>
         <p id="disprovePromptText" class="text-xs text-slate-500">探詢包含你持有的卡牌，請秘密挑選一張給提問者查看：</p>
       </div>
       <div id="disproveOptionsContainer" class="space-y-2">
@@ -718,13 +685,13 @@
   </div>
 
   <!-- MODAL 3: 輪替防窺保護 (Pass & Play Curtain) -->
-  <div id="privacyCurtainModal" class="hidden fixed inset-0 z-50 bg-slate-900 flex flex-col items-center justify-center p-6 text-center text-white space-y-4">
+  <div id="privacyCurtainModal" role="dialog" aria-modal="true" aria-labelledby="privacyNextPlayerName" class="hidden fixed inset-0 z-50 bg-slate-900 flex flex-col items-center justify-center p-6 text-center text-white space-y-4">
     <div class="w-20 h-20 rounded-3xl bg-slate-800 border-2 border-slate-700 flex items-center justify-center text-4xl shadow-2xl animate-float">
       🙈
     </div>
     <div class="space-y-1">
       <span class="text-xs uppercase tracking-widest text-amber-400 font-black">輪替防窺保護</span>
-      <h2 id="privacyNextPlayerName" class="text-2xl font-black text-white font-fun">請將手機交給 [玩家]</h2>
+      <h2 id="privacyNextPlayerName" class="text-2xl font-black text-white font-fun">請交給下一位玩家</h2>
       <p class="text-xs text-slate-400 max-w-xs mx-auto">保護你的私密手牌與推理手帳，請確定其他玩家沒有偷看後再解鎖。</p>
     </div>
     <button onclick="unlockPrivacyCurtain()" class="w-full max-w-xs py-3.5 bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 text-white font-black text-sm rounded-2xl shadow-xl active:scale-95 transition">
@@ -733,28 +700,28 @@
   </div>
 
   <!-- MODAL 4: 終極宣告時光膠囊 -->
-  <div id="accusationModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="accusationModal" role="dialog" aria-modal="true" aria-labelledby="accusationTitle" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl border-4 border-rose-300 space-y-3.5">
       <div class="text-center space-y-1">
         <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl">
           🏆
         </div>
-        <h3 class="text-base font-black text-slate-800 font-fun">解開時光膠囊終極宣告</h3>
+        <h3 id="accusationTitle" class="text-base font-black text-slate-800 font-fun">解開時光膠囊終極宣告</h3>
         <p class="text-xs text-slate-500">請選定你確信的三項真相。若有任一錯誤將失去宣告權限！</p>
       </div>
 
       <div class="space-y-2">
         <div>
-          <label class="text-[11px] font-black text-slate-600 block mb-0.5">守護者角色 (人物)</label>
-          <select id="accuseGuardianSelect" class="w-full text-xs font-bold bg-rose-50/50 border-2 border-rose-200 rounded-xl p-2.5 focus:ring-2 focus:ring-rose-500"></select>
+          <label for="accuseGuardianSelect" class="clue-label block mb-1 text-sm" data-clue="guardian">👤 守護者</label>
+          <select id="accuseGuardianSelect" onchange="updateAccusationButton()" class="w-full text-xs font-bold bg-rose-50/50 border-2 border-rose-200 rounded-xl p-2.5 focus:ring-2 focus:ring-rose-500"></select>
         </div>
         <div>
-          <label class="text-[11px] font-black text-slate-600 block mb-0.5">藏寶地點 (場景)</label>
-          <select id="accuseLocationSelect" class="w-full text-xs font-bold bg-rose-50/50 border-2 border-rose-200 rounded-xl p-2.5 focus:ring-2 focus:ring-rose-500"></select>
+          <label for="accuseLocationSelect" class="clue-label block mb-1 text-sm" data-clue="location">🏫 藏寶地點</label>
+          <select id="accuseLocationSelect" onchange="updateAccusationButton()" class="w-full text-xs font-bold bg-rose-50/50 border-2 border-rose-200 rounded-xl p-2.5 focus:ring-2 focus:ring-rose-500"></select>
         </div>
         <div>
-          <label class="text-[11px] font-black text-slate-600 block mb-0.5">解鎖信物 (道具)</label>
-          <select id="accuseRelicSelect" class="w-full text-xs font-bold bg-rose-50/50 border-2 border-rose-200 rounded-xl p-2.5 focus:ring-2 focus:ring-rose-500"></select>
+          <label for="accuseRelicSelect" class="clue-label block mb-1 text-sm" data-clue="relic">🧭 解鎖信物</label>
+          <select id="accuseRelicSelect" onchange="updateAccusationButton()" class="w-full text-xs font-bold bg-rose-50/50 border-2 border-rose-200 rounded-xl p-2.5 focus:ring-2 focus:ring-rose-500"></select>
         </div>
       </div>
 
@@ -762,7 +729,7 @@
         <button onclick="closeAccusationModal()" class="flex-1 py-2.5 bg-slate-100 text-slate-600 font-bold text-xs rounded-xl hover:bg-slate-200 transition">
           再想想
         </button>
-        <button onclick="submitFinalAccusation()" class="flex-1 py-2.5 bg-rose-600 text-white font-black text-xs rounded-xl hover:bg-rose-700 shadow-cute-pink transition">
+        <button type="button" id="submitAccusationBtn" onclick="submitFinalAccusation()" disabled class="flex-1 min-h-11 bg-rose-700 text-white font-black text-xs rounded-xl hover:bg-rose-800 disabled:opacity-50">
           確定宣告
         </button>
       </div>
@@ -892,6 +859,12 @@
       { id: 'r6', name: '古銅指南針', roleTitle: '方向指引', icon: '🧭', color: 'from-emerald-400 to-emerald-600', feature: '特殊刻度指向特定地磚' },
     ];
 
+    const CLUE_CATEGORIES = [
+      { key: 'guardian', label: '守護者', icon: '👤', cards: GUARDIANS, accusationId: 'accuseGuardianSelect' },
+      { key: 'location', label: '藏寶地點', icon: '🏫', cards: LOCATIONS, accusationId: 'accuseLocationSelect' },
+      { key: 'relic', label: '解鎖信物', icon: '🧭', cards: RELICS, accusationId: 'accuseRelicSelect' },
+    ];
+
     const CAMPUS_EVENTS = [
       { id: 'e1', name: '下課鐘聲大作', icon: '🔔', desc: '走廊熱鬧非凡！本回合你可以立即再次發起一次免費常規探詢。' },
       { id: 'e2', name: '學務處廣播', icon: '📢', desc: '廣播尋人！全體對手公開亮出他們各自持有的「卡牌類別總數」。' },
@@ -947,6 +920,7 @@
       audioEnabled = !audioEnabled;
       const btn = document.getElementById('soundToggleBtn');
       btn.textContent = audioEnabled ? '🔊' : '🔇';
+      btn.setAttribute('aria-pressed', String(audioEnabled));
     }
 
     /* ========================================================
@@ -964,6 +938,12 @@
       status: 'waiting', // 'waiting' or 'playing'
     };
 
+    let quickMode = 'solo';
+    let quickPlayerCount = 4;
+    let aiTurnTimer;
+    let turnNoticeTimer;
+    let currentTurnHint = '';
+
     let gameState = {
       mode: 'room', // 'room', 'solo', or 'pass'
       playerCount: 4,
@@ -973,9 +953,10 @@
       roundNumber: 1,
       capsule: null,
       logs: [],
-      selectedInquiry: { guardian: null, location: null, relic: null },
+      selectedInquiry: {},
+      resolvingInquiry: false,
+      confirmedClues: new Set(),
       notebookMarks: {},
-      waitingDisprove: null,
       gameOver: false,
       extraInquiry: false,
       strictPatrol: false,
@@ -1023,29 +1004,12 @@
 
     function switchLobbyMode(mode) {
       playToneSound('click');
-      const secCreate = document.getElementById('lobbyCreateSection');
-      const secJoin = document.getElementById('lobbyJoinSection');
-      const secQuick = document.getElementById('lobbyQuickSection');
-      const tabCreate = document.getElementById('tabNavCreate');
-      const tabJoin = document.getElementById('tabNavJoin');
-      const tabQuick = document.getElementById('tabNavQuick');
-
-      [secCreate, secJoin, secQuick].forEach(s => s.classList.add('hidden'));
-      [tabCreate, tabJoin, tabQuick].forEach(t => {
-        t.className = 'py-2 px-1 text-xs font-black rounded-xl text-slate-600 hover:text-slate-800 transition flex flex-col items-center gap-0.5';
-      });
-
-      if (mode === 'create') {
-        secCreate.classList.remove('hidden');
-        tabCreate.className = 'py-2 px-1 text-xs font-black rounded-xl bg-white text-rose-600 shadow-sm transition flex flex-col items-center gap-0.5';
-      } else if (mode === 'join') {
-        secJoin.classList.remove('hidden');
-        tabJoin.className = 'py-2 px-1 text-xs font-black rounded-xl bg-white text-rose-600 shadow-sm transition flex flex-col items-center gap-0.5';
-        renderPublicRoomsList();
-      } else {
-        secQuick.classList.remove('hidden');
-        tabQuick.className = 'py-2 px-1 text-xs font-black rounded-xl bg-white text-rose-600 shadow-sm transition flex flex-col items-center gap-0.5';
-      }
+      const joining = mode === 'join';
+      document.getElementById('lobbyCreateSection').classList.toggle('hidden', joining);
+      document.getElementById('lobbyJoinSection').classList.toggle('hidden', !joining);
+      document.getElementById('tabNavCreate').setAttribute('aria-pressed', String(!joining));
+      document.getElementById('tabNavJoin').setAttribute('aria-pressed', String(joining));
+      if (joining) renderPublicRoomsList();
     }
 
     /* ========================================================
@@ -1098,39 +1062,29 @@
       const rooms = getSavedRooms();
       const target = rooms.find(r => r.code === code);
 
-      if (!target) {
-        // Create an ad-hoc room if not in storage so scanning works on any link
-        currentRoom = {
-          code: code,
-          name: `探險隊 #${code}`,
-          capacity: 6,
-          isHost: false,
-          eventsEnabled: true,
-          status: 'waiting',
-          members: [
-            { id: 'host_prev', name: '隊長', isHost: true, isBot: false, roleIndex: 0, avatarIcon: GUARDIANS[0].icon },
-            { id: 'user_' + Date.now(), name: playerName, isHost: false, isBot: false, roleIndex: 1, avatarIcon: GUARDIANS[1].icon }
-          ]
-        };
-        saveRoomToStorage(currentRoom);
-      } else {
-        if (target.members.length >= target.capacity) {
-          alert(`抱歉，此房間人數已滿員 (${target.capacity}/${target.capacity} 人)！`);
-          return;
-        }
-        currentRoom = target;
-        currentRoom.isHost = false;
-        const assignedRoleIdx = currentRoom.members.length % GUARDIANS.length;
-        currentRoom.members.push({
-          id: 'user_' + Date.now(),
-          name: playerName,
-          isHost: false,
-          isBot: false,
-          roleIndex: assignedRoleIdx,
-          avatarIcon: GUARDIANS[assignedRoleIdx].icon,
-        });
-        saveRoomToStorage(currentRoom);
+      if (!target || target.status !== 'waiting') {
+        document.getElementById('joinRoomMessage').textContent = '找不到等待中的房間。請確認代碼，並使用原瀏覽器的另一個分頁。';
+        document.getElementById('joinRoomCodeInput').focus();
+        return;
       }
+      if (target.members.length >= target.capacity) {
+        document.getElementById('joinRoomMessage').textContent = '房間已滿，請選擇其他房間。';
+        return;
+      }
+
+      document.getElementById('joinRoomMessage').textContent = '';
+      currentRoom = target;
+      currentRoom.isHost = false;
+      const assignedRoleIdx = currentRoom.members.length % GUARDIANS.length;
+      currentRoom.members.push({
+        id: 'user_' + Date.now(),
+        name: playerName,
+        isHost: false,
+        isBot: false,
+        roleIndex: assignedRoleIdx,
+        avatarIcon: GUARDIANS[assignedRoleIdx].icon,
+      });
+      saveRoomToStorage(currentRoom);
 
       broadcastRoomUpdate('member_joined', currentRoom);
       enterWaitingRoomUI();
@@ -1287,7 +1241,7 @@
       document.getElementById('roomWaitingScreen').classList.add('hidden');
       document.getElementById('lobbyScreen').classList.remove('hidden');
       document.getElementById('playerCapacityBadge').classList.add('hidden');
-      document.getElementById('roomStatusText').textContent = '準備連線中';
+      document.getElementById('roomStatusText').textContent = '遊戲大廳';
     }
 
     /* ========================================================
@@ -1316,24 +1270,18 @@
 
     function setQuickMode(mode) {
       playToneSound('click');
-      gameState.mode = mode;
-      const btnSolo = document.getElementById('quickModeBtnSolo');
-      const btnPass = document.getElementById('quickModeBtnPass');
-
-      if (mode === 'solo') {
-        btnSolo.className = 'p-3 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-black text-xs flex flex-col items-center gap-1 transition';
-        btnPass.className = 'p-3 rounded-2xl border-2 border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-xs flex flex-col items-center gap-1 transition';
-      } else {
-        btnPass.className = 'p-3 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-black text-xs flex flex-col items-center gap-1 transition';
-        btnSolo.className = 'p-3 rounded-2xl border-2 border-slate-200 hover:border-slate-300 text-slate-700 font-bold text-xs flex flex-col items-center gap-1 transition';
-      }
+      quickMode = mode;
+      document.getElementById('quickModeBtnSolo').setAttribute('aria-pressed', String(mode === 'solo'));
+      document.getElementById('quickModeBtnPass').setAttribute('aria-pressed', String(mode === 'pass'));
+      document.getElementById('quickStartBtn').textContent = mode === 'solo' ? '開始單人挑戰' : '開始同機輪替';
     }
 
     function setQuickPlayerCount(cnt) {
       playToneSound('click');
-      gameState.playerCount = cnt;
+      quickPlayerCount = cnt;
       [3, 4, 5, 6].forEach(c => {
         const btn = document.getElementById(`quickCountBtn${c}`);
+        btn.setAttribute('aria-pressed', String(c === cnt));
         if (c === cnt) {
           btn.className = 'p-2 rounded-xl border-2 border-rose-500 bg-rose-50 font-black text-xs text-rose-700';
         } else {
@@ -1341,13 +1289,14 @@
         }
       });
       document.getElementById('quickCapacityText').textContent = `${cnt} 人局`;
+      document.getElementById('quickSettingsCount').textContent = `· ${cnt} 人局`;
     }
 
     function startQuickGame() {
       playToneSound('reveal');
       const userNick = document.getElementById('quickPlayerNameInput').value.trim() || '探險小櫻';
-      const totalP = gameState.playerCount || 4;
-      const isSolo = (gameState.mode === 'solo');
+      const totalP = quickPlayerCount;
+      const isSolo = quickMode === 'solo';
 
       const playersConfig = [];
       for (let i = 0; i < totalP; i++) {
@@ -1440,7 +1389,13 @@
       gameState.activePlayerIndex = 0;
       gameState.roundNumber = 1;
       gameState.gameOver = false;
-      gameState.logs = [];
+      clearTimeout(aiTurnTimer);
+      clearTimeout(turnNoticeTimer);
+      turnNoticeTimer = undefined;
+      gameState.selectedInquiry = {};
+      gameState.resolvingInquiry = false;
+      gameState.confirmedClues.clear();
+      document.getElementById('logListContainer').replaceChildren();
       gameState.extraInquiry = false;
       gameState.strictPatrol = false;
 
@@ -1464,9 +1419,6 @@
       }
 
       renderInquiryPickers();
-      renderMyHand();
-      renderNotebook();
-      renderGameRoster();
       updateTurnUI();
       switchTab('action');
     }
@@ -1475,111 +1427,95 @@
        6. RENDERING GAME INQUIRY & SELECTION PANELS
        ======================================================== */
     function renderInquiryPickers() {
-      // Guardians (6)
-      const gBox = document.getElementById('selectGuardianList');
-      gBox.innerHTML = GUARDIANS.map(g => `
-        <button type="button" onclick="selectInquiryCard('guardian', '${g.id}')" id="btn-inq-${g.id}" class="inq-card-btn p-2 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 flex flex-col items-center text-center transition">
-          <span class="text-xl mb-0.5">${g.icon}</span>
-          <span class="text-[11px] font-black text-slate-700 leading-tight">${g.name}</span>
+      document.getElementById('inquiryPickers').innerHTML = CLUE_CATEGORIES.map(({ key, label, icon, cards }) => `
+        <section class="inquiry-group" id="inquiry-${key}" data-clue="${key}" aria-labelledby="label-${key}">
+          <h4 id="label-${key}" class="clue-label text-sm mb-1.5"><span aria-hidden="true">${icon}</span> ${label}</h4>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${cards.map(card => `
+              <button type="button" id="btn-inq-${card.id}" data-pick="${key}" aria-pressed="false"
+                onclick="selectInquiryCard('${key}', '${card.id}')"
+                class="clue-tile relative min-h-12 rounded-xl px-1 py-1.5 text-xs font-bold leading-snug">
+                <span class="block text-lg" aria-hidden="true">${card.icon}</span>${card.name}
+              </button>
+            `).join('')}
+          </div>
+        </section>
+      `).join('');
+
+      document.getElementById('inquirySelection').innerHTML = CLUE_CATEGORIES.map(({ key, label, icon }) => `
+        <button type="button" data-clue="${key}" onclick="jumpToInquiry('${key}')" class="clue-tile min-h-11 rounded-lg px-1 py-1 text-xs leading-snug">
+          <span class="block font-bold"><span aria-hidden="true">${icon}</span> ${label}</span>
+          <span id="selection-${key}">未選</span>
         </button>
       `).join('');
 
-      // Locations (6)
-      const lBox = document.getElementById('selectLocationList');
-      lBox.innerHTML = LOCATIONS.map(l => `
-        <button type="button" onclick="selectInquiryCard('location', '${l.id}')" id="btn-inq-${l.id}" class="inq-card-btn p-2 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 flex flex-col items-center text-center transition">
-          <span class="text-xl mb-0.5">${l.icon}</span>
-          <span class="text-[11px] font-black text-slate-700 leading-tight">${l.name}</span>
-        </button>
-      `).join('');
+      CLUE_CATEGORIES.forEach(({ label, cards, accusationId }) => {
+        document.getElementById(accusationId).innerHTML =
+          `<option value="">請選擇${label}</option>` +
+          cards.map(card => `<option value="${card.id}">${card.icon} ${card.name}</option>`).join('');
+      });
+    }
 
-      // Relics (6)
-      const rBox = document.getElementById('selectRelicList');
-      rBox.innerHTML = RELICS.map(r => `
-        <button type="button" onclick="selectInquiryCard('relic', '${r.id}')" id="btn-inq-${r.id}" class="inq-card-btn p-2 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 flex flex-col items-center text-center transition">
-          <span class="text-xl mb-0.5">${r.icon}</span>
-          <span class="text-[11px] font-black text-slate-700 leading-tight">${r.name}</span>
-        </button>
-      `).join('');
+    function jumpToInquiry(key) {
+      const picker = document.getElementById(`inquiry-${key}`);
+      picker.scrollIntoView({ block: 'start' });
+      const button = picker.querySelector('[aria-pressed="true"]') || picker.querySelector('button:not(:disabled)');
+      button?.focus({ preventScroll: true });
+    }
 
-      // Populate Accusation Dropdowns
-      document.getElementById('accuseGuardianSelect').innerHTML = GUARDIANS.map(g => `<option value="${g.id}">${g.icon} ${g.name} (${g.roleTitle})</option>`).join('');
-      document.getElementById('accuseLocationSelect').innerHTML = LOCATIONS.map(l => `<option value="${l.id}">${l.icon} ${l.name} (${l.roleTitle})</option>`).join('');
-      document.getElementById('accuseRelicSelect').innerHTML = RELICS.map(r => `<option value="${r.id}">${r.icon} ${r.name} (${r.roleTitle})</option>`).join('');
+    function canTakeAction() {
+      return !gameState.gameOver && !gameState.resolvingInquiry &&
+        gameState.players[gameState.activePlayerIndex]?.isHuman;
     }
 
     function selectInquiryCard(type, id) {
+      if (!canTakeAction()) return;
       playToneSound('click');
-      gameState.selectedInquiry[type] = id;
+      gameState.selectedInquiry[type] = gameState.selectedInquiry[type] === id ? null : id;
+      updateInquiryControls();
+    }
 
-      const pool = type === 'guardian' ? GUARDIANS : (type === 'location' ? LOCATIONS : RELICS);
-      pool.forEach(item => {
-        const el = document.getElementById(`btn-inq-${item.id}`);
-        if (!el) return;
-        if (item.id === id) {
-          el.className = 'inq-card-btn p-2 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-black flex flex-col items-center text-center shadow-cute-pink scale-102';
-        } else {
-          el.className = 'inq-card-btn p-2 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 flex flex-col items-center text-center transition';
-        }
+    function updateInquiryControls() {
+      const canAct = canTakeAction();
+      const selectedCount = CLUE_CATEGORIES.filter(({ key }) => gameState.selectedInquiry[key]).length;
+      CLUE_CATEGORIES.forEach(({ key, cards }) => {
+        const selectedId = gameState.selectedInquiry[key];
+        cards.forEach(card => {
+          const button = document.getElementById(`btn-inq-${card.id}`);
+          button.disabled = !canAct;
+          button.setAttribute('aria-pressed', String(card.id === selectedId));
+        });
+        document.getElementById(`selection-${key}`).textContent = getCardById(selectedId)?.name || '未選';
       });
+      document.getElementById('inquirySummaryText').textContent = `已選 ${selectedCount}／3`;
+      document.getElementById('sendInquiryBtn').disabled = !canAct || selectedCount !== CLUE_CATEGORIES.length;
 
-      const g = getCardById(gameState.selectedInquiry.guardian);
-      const l = getCardById(gameState.selectedInquiry.location);
-      const r = getCardById(gameState.selectedInquiry.relic);
+      const activePlayer = gameState.players[gameState.activePlayerIndex];
+      const eventButton = document.getElementById('eventActionBtn');
+      eventButton.classList.toggle('hidden', !gameState.useEvents);
+      eventButton.disabled = !canAct || activePlayer.hasUsedEvent;
+      eventButton.textContent = activePlayer.hasUsedEvent ? '事件已用' : '抽事件';
 
-      const summary = document.getElementById('inquirySummaryText');
-      if (g && l && r) {
-        summary.textContent = `[${g.name}] + [${l.name}] + [${r.name}]`;
-      } else {
-        summary.textContent = `(已選 ${[g, l, r].filter(Boolean).length}/3)`;
-      }
+      const accusationButton = document.getElementById('openAccusationBtn');
+      accusationButton.disabled = !canAct || !activePlayer.canAccuse;
+      accusationButton.textContent = activePlayer.canAccuse ? '進行解鎖' : '宣告已鎖定';
     }
 
     function updateTurnUI() {
       const activePlayer = gameState.players[gameState.activePlayerIndex];
-      const turnNameEl = document.getElementById('turnPlayerName');
-      const turnAvatarEl = document.getElementById('turnAvatar');
-      const turnBadgeEl = document.getElementById('turnBadge');
-      const roundCounterBadge = document.getElementById('roundCounterBadge');
+      document.getElementById('turnPlayerName').textContent = activePlayer.name;
+      document.getElementById('turnAvatar').textContent = activePlayer.role.icon;
+      document.getElementById('roundCounterBadge').textContent = `第 ${gameState.roundNumber} 輪`;
+      document.getElementById('turnBadge').textContent = activePlayer.isHuman ? '目前回合' : 'AI 思考中';
 
-      turnNameEl.textContent = activePlayer.name;
-      turnAvatarEl.textContent = activePlayer.role.icon;
-      roundCounterBadge.textContent = `第 ${gameState.roundNumber} 輪`;
+      currentTurnHint = activePlayer.isHuman
+        ? '各選一張守護者、地點和信物卡，再送出探詢。'
+        : '等待 AI 行動，仍可查看自己的手牌與手帳。';
+      if (!turnNoticeTimer) document.getElementById('turnSubText').textContent = currentTurnHint;
 
-      const sendBtn = document.getElementById('sendInquiryBtn');
-      const eventBtn = document.getElementById('eventActionBtn');
-
-      if (activePlayer.isHuman) {
-        turnBadgeEl.className = 'text-[10px] px-2 py-0.5 bg-white text-rose-600 font-black rounded-full shadow-sm';
-        turnBadgeEl.textContent = '輪到你行動';
-        sendBtn.disabled = false;
-        sendBtn.classList.remove('opacity-50');
-
-        if (eventBtn && gameState.useEvents) {
-          eventBtn.classList.remove('hidden');
-          if (activePlayer.hasUsedEvent) {
-            eventBtn.disabled = true;
-            eventBtn.className = 'px-3.5 py-3 bg-slate-300 text-slate-500 font-bold text-xs rounded-2xl shadow-sm cursor-not-allowed flex items-center justify-center gap-1 opacity-60';
-            eventBtn.innerHTML = '<span>🔒</span> <span>已用(限1次)</span>';
-          } else {
-            eventBtn.disabled = false;
-            eventBtn.className = 'px-3.5 py-3 bg-purple-600 hover:bg-purple-700 text-white font-black text-xs rounded-2xl shadow-cute-purple transition flex items-center justify-center gap-1';
-            eventBtn.innerHTML = '<span>⚡</span> <span>抽事件 <small class="text-[9px] bg-purple-900/60 px-1 py-0.5 rounded font-bold">限1次</small></span>';
-          }
-        }
-      } else {
-        turnBadgeEl.className = 'text-[10px] px-2 py-0.5 bg-slate-800 text-white font-bold rounded-full';
-        turnBadgeEl.textContent = '電腦思考中...';
-        sendBtn.disabled = true;
-        sendBtn.classList.add('opacity-50');
-
-        if (eventBtn) {
-          eventBtn.disabled = true;
-          eventBtn.classList.add('opacity-50', 'cursor-not-allowed');
-        }
-
-        setTimeout(handleAITurn, 1000);
-      }
+      updateInquiryControls();
+      clearTimeout(aiTurnTimer);
+      if (!activePlayer.isHuman) aiTurnTimer = setTimeout(handleAITurn, 1000);
 
       renderMyHand();
       renderNotebook();
@@ -1595,9 +1531,7 @@
       document.getElementById('handCountBadge').textContent = `${currentViewer.hand.length} 張手牌`;
 
       container.innerHTML = currentViewer.hand.map(card => {
-        let tag = '人物角色';
-        if (LOCATIONS.some(l => l.id === card.id)) tag = '校園場景';
-        if (RELICS.some(r => r.id === card.id)) tag = '解鎖信物';
+        const category = CLUE_CATEGORIES.find(({ cards }) => cards.includes(card));
 
         return `
           <div class="bg-white rounded-3xl p-3.5 shadow-sm border-2 border-rose-100 flex items-center justify-between hover:border-rose-300 transition">
@@ -1606,7 +1540,7 @@
                 ${card.icon}
               </div>
               <div>
-                <span class="text-[10px] font-black text-rose-400 uppercase tracking-wide">${tag}</span>
+                <span class="clue-label text-xs" data-clue="${category.key}">${category.icon} ${category.label}</span>
                 <h4 class="text-sm font-black text-slate-800">${card.name}</h4>
                 <p class="text-[11px] text-slate-500 font-medium">${card.roleTitle || card.secret || card.feature || ''}</p>
               </div>
@@ -1628,22 +1562,23 @@
       const container = document.getElementById('notebookMatrix');
       let crossCount = 0;
 
-      const renderCategoryTable = (title, icon, list) => {
+      const renderCategoryTable = ({ key: category, label, icon, cards }) => {
         return `
           <div>
-            <div class="text-[11px] font-black text-slate-600 mb-1 flex items-center gap-1">
-              <span>${icon}</span> ${title}
+            <div class="clue-label text-sm mb-1 flex items-center gap-1" data-clue="${category}">
+              <span aria-hidden="true">${icon}</span> ${label}
             </div>
             <div class="grid grid-cols-2 gap-1.5">
-              ${list.map(item => {
+              ${cards.map(item => {
                 const key = `${viewer.id}_${item.id}`;
-                const state = gameState.notebookMarks[key] || 'none';
+                const confirmed = gameState.confirmedClues.has(key) || viewer.hand.some(card => card.id === item.id);
+                const state = confirmed ? 'cross' : (gameState.notebookMarks[key] || 'none');
                 let stateIcon = '⚪ 未知';
                 let stateClass = 'bg-slate-50 text-slate-500 border-slate-200';
 
                 if (state === 'cross') {
                   crossCount++;
-                  stateIcon = '❌ 排除';
+                  stateIcon = confirmed ? '✕ 已確認' : '✕ 排除';
                   stateClass = 'bg-rose-50 text-rose-700 font-black border-rose-300 shadow-sm';
                 } else if (state === 'question') {
                   stateIcon = '❓ 存疑';
@@ -1654,8 +1589,8 @@
                 }
 
                 return `
-                  <button type="button" onclick="cycleNotebookMark('${viewer.id}', '${item.id}')" class="p-2 rounded-2xl border-2 text-left flex items-center justify-between text-xs transition ${stateClass} active:scale-95">
-                    <span class="font-black flex items-center gap-1 truncate">${item.icon} ${item.name}</span>
+                  <button type="button" onclick="cycleNotebookMark('${viewer.id}', '${item.id}')" ${confirmed ? 'disabled' : ''} class="min-h-11 p-2 rounded-xl border-2 text-left flex items-center justify-between gap-1 text-xs transition ${stateClass}">
+                    <span class="font-black leading-snug">${item.icon} ${item.name}</span>
                     <span class="text-[10px] whitespace-nowrap">${stateIcon}</span>
                   </button>
                 `;
@@ -1665,11 +1600,7 @@
         `;
       };
 
-      container.innerHTML = `
-        ${renderCategoryTable('守護者角色 (人物)', '👑', GUARDIANS)}
-        ${renderCategoryTable('藏寶地點 (場景)', '🏛️', LOCATIONS)}
-        ${renderCategoryTable('解鎖信物 (道具)', '🔒', RELICS)}
-      `;
+      container.innerHTML = CLUE_CATEGORIES.map(renderCategoryTable).join('');
 
       // Update notebook progress bar
       const progressPercent = Math.min(100, Math.round((crossCount / 18) * 100));
@@ -1696,7 +1627,7 @@
       [...GUARDIANS, ...LOCATIONS, ...RELICS].forEach(c => {
         const isHand = viewer.hand.some(h => h.id === c.id);
         const key = `${viewer.id}_${c.id}`;
-        gameState.notebookMarks[key] = isHand ? 'cross' : 'none';
+        gameState.notebookMarks[key] = isHand || gameState.confirmedClues.has(key) ? 'cross' : 'none';
       });
       renderNotebook();
     }
@@ -1738,10 +1669,10 @@
        ======================================================== */
     function submitInquiry() {
       const { guardian, location, relic } = gameState.selectedInquiry;
-      if (!guardian || !location || !relic) {
-        showCustomToast('請先選妥人物、地點與信物三項線索！');
-        return;
-      }
+      if (!canTakeAction() || !guardian || !location || !relic) return;
+
+      gameState.resolvingInquiry = true;
+      updateInquiryControls();
 
       playToneSound('click');
       const activePlayer = gameState.players[gameState.activePlayerIndex];
@@ -1825,6 +1756,8 @@
       `).join('');
 
       modal.classList.remove('hidden');
+      syncDialogControls();
+      modal.querySelector('button').focus({ preventScroll: true });
     }
 
     function chooseDisproveCard(askingPlayerIdx, disprovingPlayerId, cardId) {
@@ -1832,6 +1765,7 @@
       const disprovingPlayer = gameState.players.find(p => p.id === disprovingPlayerId);
       const card = getCardById(cardId);
       executeDisproveResult(askingPlayerIdx, disprovingPlayer, card);
+      syncDialogControls();
     }
 
     function executeDisproveResult(askingPlayerIdx, disprovingPlayer, disprovedCard) {
@@ -1839,10 +1773,20 @@
       playToneSound('secret');
 
       addLogEntry(`🛡️ ${disprovingPlayer.name} 私下向 ${askingPlayer.name} 出示了 1 張反證牌。`, 'disprove');
-      gameState.notebookMarks[`${askingPlayer.id}_${disprovedCard.id}`] = 'cross';
+      const clueKey = `${askingPlayer.id}_${disprovedCard.id}`;
+      gameState.confirmedClues.add(clueKey);
+      gameState.notebookMarks[clueKey] = 'cross';
 
       if (askingPlayer.isHuman) {
-        showPrivateClueToast(disprovingPlayer.name, disprovedCard);
+        const reveal = () => {
+          renderNotebook();
+          showPrivateClueToast(disprovingPlayer.name, disprovedCard);
+        };
+        if (gameState.mode === 'pass') {
+          showPrivacyCurtain(askingPlayer.name, reveal);
+        } else {
+          reveal();
+        }
       } else {
         askingPlayer.knownDisproved[disprovedCard.id] = true;
         showCustomToast(`${disprovingPlayer.name} 已向 ${askingPlayer.name} 出示反證。`);
@@ -1858,22 +1802,26 @@
       document.getElementById('privateClueCardIcon').textContent = card.icon;
       document.getElementById('privateClueCardName').textContent = card.name;
 
-      let catName = '守護者角色';
-      if (LOCATIONS.some(l => l.id === card.id)) catName = '藏寶地點';
-      if (RELICS.some(r => r.id === card.id)) catName = '解鎖信物';
-      document.getElementById('privateClueCardCategory').textContent = catName;
+      const category = CLUE_CATEGORIES.find(({ cards }) => cards.includes(card));
+      document.getElementById('privateClueCardBox').dataset.clue = category.key;
+      document.getElementById('privateClueCardCategory').textContent = `${category.icon} ${category.label}`;
 
       modal.classList.remove('hidden');
+      syncDialogControls();
+      modal.querySelector('button').focus({ preventScroll: true });
     }
 
     function dismissClueModal() {
       playToneSound('click');
       document.getElementById('privateClueModal').classList.add('hidden');
       advanceNextTurn();
+      syncDialogControls();
     }
 
     function advanceNextTurn() {
       if (gameState.gameOver) return;
+      gameState.selectedInquiry = {};
+      gameState.resolvingInquiry = false;
 
       if (gameState.extraInquiry) {
         gameState.extraInquiry = false;
@@ -1893,6 +1841,7 @@
       const nextPlayer = gameState.players[gameState.activePlayerIndex];
       if (gameState.mode === 'pass' && nextPlayer.isHuman) {
         showPrivacyCurtain(nextPlayer.name, () => {
+          switchTab('action');
           updateTurnUI();
         });
       } else {
@@ -1902,8 +1851,8 @@
 
     /* AI Detective Logic */
     function handleAITurn() {
-      if (gameState.gameOver) return;
       const aiPlayer = gameState.players[gameState.activePlayerIndex];
+      if (gameState.gameOver || !aiPlayer || aiPlayer.isHuman) return;
 
       const unknownGuardians = GUARDIANS.filter(g => !aiPlayer.hand.some(h => h.id === g.id) && !aiPlayer.knownDisproved[g.id]);
       const unknownLocations = LOCATIONS.filter(l => !aiPlayer.hand.some(h => h.id === l.id) && !aiPlayer.knownDisproved[l.id]);
@@ -1929,17 +1878,27 @@
 
     /* Accusation and Safety Lock */
     function openAccusationModal() {
+      if (!canTakeAction() || !gameState.players[gameState.activePlayerIndex].canAccuse) return;
       playToneSound('click');
-      const activePlayer = gameState.players[gameState.activePlayerIndex];
-      if (!activePlayer.canAccuse) {
-        showCustomToast('此玩家先前宣告錯誤，觸發了防盜安全鎖，無法再次宣告！');
-        return;
-      }
+      CLUE_CATEGORIES.forEach(({ accusationId }) => {
+        document.getElementById(accusationId).value = '';
+      });
+      updateAccusationButton();
       document.getElementById('accusationModal').classList.remove('hidden');
+      syncDialogControls();
+      document.getElementById('accuseGuardianSelect').focus();
+    }
+
+    function updateAccusationButton() {
+      document.getElementById('submitAccusationBtn').disabled = CLUE_CATEGORIES.some(
+        ({ accusationId }) => !document.getElementById(accusationId).value
+      );
     }
 
     function closeAccusationModal() {
       document.getElementById('accusationModal').classList.add('hidden');
+      syncDialogControls();
+      document.getElementById('openAccusationBtn').focus({ preventScroll: true });
     }
 
     function submitFinalAccusation() {
@@ -1947,8 +1906,9 @@
       const lId = document.getElementById('accuseLocationSelect').value;
       const rId = document.getElementById('accuseRelicSelect').value;
 
-      closeAccusationModal();
       const activePlayer = gameState.players[gameState.activePlayerIndex];
+      if (!canTakeAction() || !activePlayer.canAccuse || !gId || !lId || !rId) return;
+      closeAccusationModal();
       checkAccusation(activePlayer, gId, lId, rId);
     }
 
@@ -2002,7 +1962,7 @@
     /* Campus Event Cards */
     function triggerCampusEventAction() {
       const activePlayer = gameState.players[gameState.activePlayerIndex];
-      if (!activePlayer.isHuman) {
+      if (!canTakeAction()) {
         showCustomToast('請等待輪到你的行動回合！');
         return;
       }
@@ -2124,22 +2084,32 @@
       document.getElementById('eventModal').classList.add('hidden');
     }
 
+    function syncDialogControls() {
+      const blocking = ['privacyCurtainModal', 'privateClueModal', 'disproveModal', 'accusationModal']
+        .some(id => !document.getElementById(id).classList.contains('hidden'));
+      ['gameHeader', 'gameMain', 'bottomNavBar'].forEach(id => {
+        document.getElementById(id).inert = blocking;
+      });
+    }
+
     /* Privacy Curtain */
     let curtainCallback = null;
     function showPrivacyCurtain(nextPlayerName, callback) {
       curtainCallback = callback;
       const modal = document.getElementById('privacyCurtainModal');
-      document.getElementById('privacyNextPlayerName').textContent = `請將手機交給 ${nextPlayerName}`;
+      document.getElementById('privacyNextPlayerName').textContent = `請將裝置交給 ${nextPlayerName}`;
       modal.classList.remove('hidden');
+      syncDialogControls();
+      modal.querySelector('button').focus();
     }
 
     function unlockPrivacyCurtain() {
       playToneSound('click');
       document.getElementById('privacyCurtainModal').classList.add('hidden');
-      if (curtainCallback) {
-        curtainCallback();
-        curtainCallback = null;
-      }
+      const callback = curtainCallback;
+      curtainCallback = null;
+      callback?.();
+      syncDialogControls();
     }
 
     /* Navigation & Tabs */
@@ -2151,12 +2121,15 @@
         const navEl = document.getElementById(`nav${t.charAt(0).toUpperCase() + t.slice(1)}`);
         if (t === tabId) {
           contentEl.classList.remove('hidden');
-          navEl.className = 'py-1 text-rose-600 font-black flex flex-col items-center';
+          navEl.className = 'py-1 text-rose-800 font-black flex flex-col items-center';
+          navEl.setAttribute('aria-current', 'true');
         } else {
           contentEl.classList.add('hidden');
-          navEl.className = 'py-1 text-slate-400 hover:text-slate-600 flex flex-col items-center';
+          navEl.className = 'py-1 text-slate-600 hover:text-slate-800 flex flex-col items-center';
+          navEl.removeAttribute('aria-current');
         }
       });
+      window.scrollTo(0, 0);
     }
 
     function addLogEntry(text, type = 'normal') {
@@ -2177,12 +2150,12 @@
 
     function showCustomToast(msg) {
       const banner = document.getElementById('turnSubText');
-      if (banner) {
-        banner.textContent = msg;
-        setTimeout(() => {
-          banner.textContent = '請選定人物、場景與信物發起探詢';
-        }, 3200);
-      }
+      clearTimeout(turnNoticeTimer);
+      banner.textContent = msg;
+      turnNoticeTimer = setTimeout(() => {
+        turnNoticeTimer = undefined;
+        banner.textContent = currentTurnHint;
+      }, 3200);
     }
 
     function openRulesModal() {
@@ -2196,6 +2169,10 @@
 
     function confirmResetGame() {
       playToneSound('click');
+      clearTimeout(aiTurnTimer);
+      clearTimeout(turnNoticeTimer);
+      turnNoticeTimer = undefined;
+      gameState.gameOver = true;
       document.getElementById('victoryModal').classList.add('hidden');
       document.getElementById('gameScreen').classList.add('hidden');
       document.getElementById('roomWaitingScreen').classList.add('hidden');
@@ -2203,16 +2180,16 @@
       document.getElementById('headerResetBtn').classList.add('hidden');
       document.getElementById('playerCapacityBadge').classList.add('hidden');
       document.getElementById('lobbyScreen').classList.remove('hidden');
-      document.getElementById('roomStatusText').textContent = '準備連線中';
+      document.getElementById('roomStatusText').textContent = '遊戲大廳';
     }
 
     /* ========================================================
        8. QR CODE DISPLAY & INVITATION LINK GENERATOR
        ======================================================== */
     function getRoomShareUrl() {
-      const code = currentRoom.code || 'MEOW88';
+      const code = currentRoom.code;
       const url = new URL(window.location.href);
-      url.searchParams.set('room', code);
+      if (code) url.searchParams.set('room', code);
       return url.toString();
     }
 
@@ -2256,7 +2233,7 @@
         <div class="w-40 h-40 bg-white rounded-2xl p-2 flex flex-col items-center justify-center border-2 border-rose-200">
           <div class="text-3xl mb-1">📱</div>
           <div class="text-[11px] font-black text-rose-600 font-fun">#${currentRoom.code || 'CAMPUS'}</div>
-          <div class="text-[9px] text-slate-400 mt-1">手機相機掃描加入</div>
+          <div class="text-[9px] text-slate-400 mt-1">請使用上方房間連結</div>
         </div>
       `;
     }
@@ -2266,7 +2243,7 @@
       const shareUrl = getRoomShareUrl();
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(shareUrl).then(() => {
-          alert('🌸 房間邀請連結已成功複製到剪貼簿！可直接傳給好友加入！');
+          alert('🌸 房間連結已複製，可在同一瀏覽器的另一個分頁開啟。');
         }).catch(() => {
           prompt('請手動複製下方房間連結：', shareUrl);
         });
@@ -2333,6 +2310,7 @@
       if (roomParam) {
         const code = roomParam.trim().toUpperCase();
         document.getElementById('joinRoomCodeInput').value = code;
+        document.getElementById('lobbyRooms').open = true;
         switchLobbyMode('join');
       }
     });
