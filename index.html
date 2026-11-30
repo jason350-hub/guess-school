@@ -7,8 +7,7 @@
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Tone.js for Native Audio Synthesizer -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script src="audio.js" defer></script>
   <!-- QRCode.js for generating crisp mobile join QR codes -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
@@ -201,7 +200,7 @@
     <div class="flex shrink-0 items-center gap-1.5">
       <!-- QR Code Mobile Join Trigger -->
       <!-- Sound Toggle -->
-      <button id="soundToggleBtn" onclick="toggleAudio()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 transition active:scale-95 text-base" aria-label="音效" aria-pressed="true">
+      <button id="soundToggleBtn" onclick="toggleAudio()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 transition active:scale-95 text-base" aria-label="音樂與音效" aria-pressed="true" title="音樂與音效">
         🔊
       </button>
 
@@ -872,55 +871,17 @@
       { id: 'e4', name: '風紀股長巡邏', icon: '👮', desc: '嚴格按部就班！下位對手若有符合的牌，系統將自動隨機選取，排除人為選擇偏好。' },
     ];
 
-    /* ========================================================
-       2. TONE.JS KAWAII AUDIO SYNTHESIZER
-       ======================================================== */
-    let audioEnabled = true;
-    let synth = null;
+    window.gameAudio ??= { enabled: false, play() {}, setScene() {}, toggle: () => false };
 
-    function initAudio() {
-      if (!synth && window.Tone) {
-        try {
-          synth = new Tone.PolySynth(Tone.Synth, {
-            oscillator: { type: "triangle" },
-            envelope: { attack: 0.02, decay: 0.1, sustain: 0.2, release: 0.4 }
-          }).toDestination();
-          synth.volume.value = -6;
-        } catch (e) {
-          console.warn('Tone.js fallback', e);
-        }
-      }
-    }
-
-    function playToneSound(type) {
-      if (!audioEnabled || !window.Tone) return;
-      initAudio();
-      try {
-        if (Tone.context.state !== 'running') {
-          Tone.start();
-        }
-        const now = Tone.now();
-        if (type === 'click') {
-          synth.triggerAttackRelease('C5', '32n', now);
-        } else if (type === 'pop') {
-          synth.triggerAttackRelease('E5', '32n', now);
-        } else if (type === 'reveal') {
-          synth.triggerAttackRelease(['G5', 'C6'], '16n', now);
-        } else if (type === 'secret') {
-          synth.triggerAttackRelease(['A4', 'C5', 'E5'], '8n', now);
-        } else if (type === 'alarm') {
-          synth.triggerAttackRelease(['F4', 'D#4'], '16n', now);
-        } else if (type === 'victory') {
-          synth.triggerAttackRelease(['C5', 'E5', 'G5', 'B5', 'C6'], '8n', now);
-        }
-      } catch (err) {}
+    function updateSoundButton(enabled) {
+      const button = document.getElementById('soundToggleBtn');
+      button.textContent = enabled ? '🔊' : '🔇';
+      button.setAttribute('aria-pressed', String(enabled));
+      button.title = enabled ? '關閉音樂與音效' : '開啟音樂與音效';
     }
 
     function toggleAudio() {
-      audioEnabled = !audioEnabled;
-      const btn = document.getElementById('soundToggleBtn');
-      btn.textContent = audioEnabled ? '🔊' : '🔇';
-      btn.setAttribute('aria-pressed', String(audioEnabled));
+      updateSoundButton(gameAudio.toggle());
     }
 
     /* ========================================================
@@ -975,7 +936,7 @@
     }
 
     function randomizeRoomName() {
-      playToneSound('pop');
+      gameAudio.play('pop');
       const cuteNames = [
         '🐾 萌萌貓咪探險社',
         '🌸 櫻花時光偵探隊',
@@ -989,7 +950,7 @@
     }
 
     function selectCapacity(cap) {
-      playToneSound('click');
+      gameAudio.play('click');
       currentRoom.capacity = cap;
       [3, 4, 5, 6].forEach(c => {
         const btn = document.getElementById(`capBtn${c}`);
@@ -1003,7 +964,7 @@
     }
 
     function switchLobbyMode(mode) {
-      playToneSound('click');
+      gameAudio.play('click');
       const joining = mode === 'join';
       document.getElementById('lobbyCreateSection').classList.toggle('hidden', joining);
       document.getElementById('lobbyJoinSection').classList.toggle('hidden', !joining);
@@ -1016,7 +977,7 @@
        4. CREATING & JOINING ROOMS (ROOM FLOW)
        ======================================================== */
     function handleCreateRoomSubmit() {
-      playToneSound('reveal');
+      gameAudio.play('reveal');
       const roomName = document.getElementById('createRoomNameInput').value.trim() || '🐾 萌萌探險隊';
       const hostName = document.getElementById('createHostNameInput').value.trim() || '探險萌主';
       const capacity = currentRoom.capacity || 6;
@@ -1058,7 +1019,7 @@
     }
 
     function joinRoomByCode(code, playerName) {
-      playToneSound('pop');
+      gameAudio.play('pop');
       const rooms = getSavedRooms();
       const target = rooms.find(r => r.code === code);
 
@@ -1205,7 +1166,7 @@
         alert(`房間人數已達上限 (${currentRoom.capacity} 人)！`);
         return;
       }
-      playToneSound('pop');
+      gameAudio.play('pop');
       const botNames = ['萌萌兔AI', '布丁狗AI', '胖達熊AI', '糰子貓AI', '小狐狸AI', '小企鵝AI'];
       const nextIdx = currentRoom.members.length;
       const bName = botNames[nextIdx % botNames.length];
@@ -1228,7 +1189,7 @@
     function removeBotFromRoom() {
       const lastBotIdx = currentRoom.members.map(m => m.isBot).lastIndexOf(true);
       if (lastBotIdx !== -1) {
-        playToneSound('click');
+        gameAudio.play('click');
         currentRoom.members.splice(lastBotIdx, 1);
         saveRoomToStorage(currentRoom);
         broadcastRoomUpdate('member_updated', currentRoom);
@@ -1237,7 +1198,7 @@
     }
 
     function leaveWaitingRoom() {
-      playToneSound('click');
+      gameAudio.play('click');
       document.getElementById('roomWaitingScreen').classList.add('hidden');
       document.getElementById('lobbyScreen').classList.remove('hidden');
       document.getElementById('playerCapacityBadge').classList.add('hidden');
@@ -1269,7 +1230,7 @@
     }
 
     function setQuickMode(mode) {
-      playToneSound('click');
+      gameAudio.play('click');
       quickMode = mode;
       document.getElementById('quickModeBtnSolo').setAttribute('aria-pressed', String(mode === 'solo'));
       document.getElementById('quickModeBtnPass').setAttribute('aria-pressed', String(mode === 'pass'));
@@ -1277,7 +1238,7 @@
     }
 
     function setQuickPlayerCount(cnt) {
-      playToneSound('click');
+      gameAudio.play('click');
       quickPlayerCount = cnt;
       [3, 4, 5, 6].forEach(c => {
         const btn = document.getElementById(`quickCountBtn${c}`);
@@ -1293,7 +1254,6 @@
     }
 
     function startQuickGame() {
-      playToneSound('reveal');
       const userNick = document.getElementById('quickPlayerNameInput').value.trim() || '探險小櫻';
       const totalP = quickPlayerCount;
       const isSolo = quickMode === 'solo';
@@ -1325,7 +1285,8 @@
 
     /* Core Game Initialization */
     function initGameEngine(config) {
-      playToneSound('reveal');
+      gameAudio.setScene('game');
+      gameAudio.play('start');
       gameState.mode = config.mode;
       gameState.useEvents = config.useEvents;
       gameState.playerCount = config.playersConfig.length;
@@ -1470,8 +1431,9 @@
 
     function selectInquiryCard(type, id) {
       if (!canTakeAction()) return;
-      playToneSound('click');
-      gameState.selectedInquiry[type] = gameState.selectedInquiry[type] === id ? null : id;
+      const selected = gameState.selectedInquiry[type] !== id;
+      gameState.selectedInquiry[type] = selected ? id : null;
+      gameAudio.play(selected ? 'pick' : 'unpick');
       updateInquiryControls();
     }
 
@@ -1609,7 +1571,7 @@
     }
 
     function cycleNotebookMark(playerId, cardId) {
-      playToneSound('pop');
+      gameAudio.play('pop');
       const key = `${playerId}_${cardId}`;
       const current = gameState.notebookMarks[key] || 'none';
       const order = ['none', 'cross', 'question', 'star'];
@@ -1619,7 +1581,7 @@
     }
 
     function resetNotebookMarks() {
-      playToneSound('click');
+      gameAudio.play('click');
       const viewer = gameState.mode === 'solo' 
         ? gameState.players[0] 
         : gameState.players[gameState.activePlayerIndex];
@@ -1674,7 +1636,7 @@
       gameState.resolvingInquiry = true;
       updateInquiryControls();
 
-      playToneSound('click');
+      gameAudio.play('inquiry');
       const activePlayer = gameState.players[gameState.activePlayerIndex];
       const gCard = getCardById(guardian);
       const lCard = getCardById(location);
@@ -1704,7 +1666,7 @@
       }
 
       if (!disprovingPlayer) {
-        playToneSound('reveal');
+        gameAudio.play('reveal');
         addLogEntry(`😮 全體探險者均無人能出示反證牌！這三張中極有可能藏有時光膠囊的真相！`, 'highlight');
         showCustomToast('全場無人能反證！線索極度可疑！');
         advanceNextTurn();
@@ -1770,7 +1732,6 @@
 
     function executeDisproveResult(askingPlayerIdx, disprovingPlayer, disprovedCard) {
       const askingPlayer = gameState.players[askingPlayerIdx];
-      playToneSound('secret');
 
       addLogEntry(`🛡️ ${disprovingPlayer.name} 私下向 ${askingPlayer.name} 出示了 1 張反證牌。`, 'disprove');
       const clueKey = `${askingPlayer.id}_${disprovedCard.id}`;
@@ -1795,7 +1756,7 @@
     }
 
     function showPrivateClueToast(sourcePlayerName, card) {
-      playToneSound('reveal');
+      gameAudio.play('secret');
       const modal = document.getElementById('privateClueModal');
       document.getElementById('privateClueSource').textContent = `${sourcePlayerName} 私下給你看的線索：`;
       document.getElementById('privateClueTitle').textContent = card.name;
@@ -1812,7 +1773,7 @@
     }
 
     function dismissClueModal() {
-      playToneSound('click');
+      gameAudio.play('click');
       document.getElementById('privateClueModal').classList.add('hidden');
       advanceNextTurn();
       syncDialogControls();
@@ -1825,7 +1786,7 @@
 
       if (gameState.extraInquiry) {
         gameState.extraInquiry = false;
-        playToneSound('reveal');
+        gameAudio.play('reveal');
         const currentPlayer = gameState.players[gameState.activePlayerIndex];
         addLogEntry(`🔔 下課鐘聲發威！${currentPlayer.name} 獲得額外探詢機會，輪次保留！`, 'highlight');
         showCustomToast('🔔 下課鐘聲生效：輪次保留，請進行第二次探詢！');
@@ -1879,7 +1840,7 @@
     /* Accusation and Safety Lock */
     function openAccusationModal() {
       if (!canTakeAction() || !gameState.players[gameState.activePlayerIndex].canAccuse) return;
-      playToneSound('click');
+      gameAudio.play('click');
       CLUE_CATEGORIES.forEach(({ accusationId }) => {
         document.getElementById(accusationId).value = '';
       });
@@ -1922,11 +1883,12 @@
 
       if (isCorrect) {
         gameState.gameOver = true;
-        playToneSound('victory');
+        gameAudio.setScene('result');
+        gameAudio.play('victory');
         addLogEntry(`🎉 ${player.name} 正確解開了時光膠囊！【${gCard.name}】在【${lCard.name}】使用了【${rCard.name}】！`, 'highlight');
         showVictoryScreen(player);
       } else {
-        playToneSound('alarm');
+        gameAudio.play('alarm');
         player.canAccuse = false;
         addLogEntry(`🚨 警報！${player.name} 宣告失敗！觸發防盜安全鎖（失去宣告權，但繼續在場出牌反證）。`, 'system');
         showCustomToast(`${player.name} 宣告錯誤！觸發安全鎖。`);
@@ -1972,7 +1934,7 @@
         return;
       }
 
-      playToneSound('reveal');
+      gameAudio.play('event');
       activePlayer.hasUsedEvent = true;
       const ev = CAMPUS_EVENTS[Math.floor(Math.random() * CAMPUS_EVENTS.length)];
       
@@ -2080,7 +2042,7 @@
     }
 
     function closeEventModal() {
-      playToneSound('click');
+      gameAudio.play('click');
       document.getElementById('eventModal').classList.add('hidden');
     }
 
@@ -2104,7 +2066,7 @@
     }
 
     function unlockPrivacyCurtain() {
-      playToneSound('click');
+      gameAudio.play('click');
       document.getElementById('privacyCurtainModal').classList.add('hidden');
       const callback = curtainCallback;
       curtainCallback = null;
@@ -2114,7 +2076,7 @@
 
     /* Navigation & Tabs */
     function switchTab(tabId) {
-      playToneSound('click');
+      gameAudio.play('click');
       const tabs = ['action', 'hand', 'notebook', 'roster', 'logs'];
       tabs.forEach(t => {
         const contentEl = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`);
@@ -2159,7 +2121,7 @@
     }
 
     function openRulesModal() {
-      playToneSound('click');
+      gameAudio.play('click');
       document.getElementById('rulesModal').classList.remove('hidden');
     }
 
@@ -2168,7 +2130,8 @@
     }
 
     function confirmResetGame() {
-      playToneSound('click');
+      gameAudio.setScene('lobby');
+      gameAudio.play('click');
       clearTimeout(aiTurnTimer);
       clearTimeout(turnNoticeTimer);
       turnNoticeTimer = undefined;
@@ -2194,7 +2157,7 @@
     }
 
     function openQrModal() {
-      playToneSound('pop');
+      gameAudio.play('pop');
       updateQrCode();
       document.getElementById('qrModal').classList.remove('hidden');
     }
@@ -2239,7 +2202,7 @@
     }
 
     function copyCurrentRoomLink() {
-      playToneSound('pop');
+      gameAudio.play('pop');
       const shareUrl = getRoomShareUrl();
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(shareUrl).then(() => {
@@ -2305,6 +2268,7 @@
 
     // Auto-detect URL query parameter '?room=XXXX' on page load
     window.addEventListener('DOMContentLoaded', () => {
+      updateSoundButton(gameAudio.enabled);
       const params = new URLSearchParams(window.location.search);
       const roomParam = params.get('room');
       if (roomParam) {
@@ -2315,10 +2279,6 @@
       }
     });
 
-    // Auto-initialize sound on first user touch anywhere
-    window.addEventListener('click', () => {
-      initAudio();
-    }, { once: true });
   </script>
 </body>
 </html>
